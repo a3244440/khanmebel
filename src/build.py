@@ -373,6 +373,12 @@ def header(current=""):
 <details class="menu"><summary aria-label="Меню"><span></span><span></span></summary><nav class="menu-list" aria-label="Меню">{links}<a href="kalkulyator.html">Калькулятор</a></nav></details></div>
 </div></header>'''
 
+def extra_footer():
+    if not EXTRA:
+        return ""
+    links = "".join(f'<li><a href="{m.SLUG}.html">{m.LABEL}</a></li>' for m in EXTRA)
+    return f'<div><h4>Полезное</h4><ul>{links}</ul></div>\n'
+
 def footer():
     return f'''<footer class="foot"><div class="wrap">
 <div style="display:grid;gap:18px;justify-items:start">{lockup("", "./")}
@@ -384,7 +390,7 @@ def footer():
 <li><a href="shkafy-na-zakaz-astana.html">Шкафы</a> · <a href="garderobnye-na-zakaz-astana.html">Гардеробные</a> · <a href="prihozhie-na-zakaz-astana.html">Прихожие</a></li>
 <li><a href="kalkulyator.html">Калькулятор</a></li>
 <li><a href="proekty.html">Проекты</a> · <a href="ceny.html">Цены</a> · <a href="otzyvy.html">Отзывы</a></li></ul></div>
-<div><h4>Контакты</h4><ul>
+{extra_footer()}<div><h4>Контакты</h4><ul>
 <li>Астана, {ADDR}</li>
 <li>WhatsApp: <span style="user-select:all">{PHONE_H}</span></li>
 <li>Ежедневно 10:00-20:00</li>
@@ -412,6 +418,17 @@ SLUGS = ["kalkulyator", "proekty", "kuhni-na-zakaz-astana", "mebel-na-zakaz-asta
          "ceny", "otzyvy", "kontakty",
          "shkafy-na-zakaz-astana", "garderobnye-na-zakaz-astana", "prihozhie-na-zakaz-astana", "detskaya-mebel-na-zakaz-astana", "mebel-dlya-sanuzla-astana", "uglovye-kuhni-na-zakaz-astana", "mebel-na-zakaz-nedorogo-astana", "gde-zakazat-mebel-astana",
          "kuhni-nedorogo-astana", "gotovye-kuhni-astana", "kuhni-foto"]
+# Дополнительные SEO-страницы: по одному файлу в src/pages/*.py (см. src/pages/README.md).
+# В меню и на главной их нет, ссылки только в подвале (колонка «Полезное»), в sitemap и llms.txt.
+import glob, importlib.util, types
+EXTRA = []
+for _fn in sorted(glob.glob(os.path.join(ROOT, "src", "pages", "*.py"))):
+    _spec = importlib.util.spec_from_file_location("page_" + os.path.basename(_fn)[:-3].replace("-", "_"), _fn)
+    _m = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_m)
+    EXTRA.append(_m)
+EXTRA.sort(key=lambda m: m.ADDED)
+SLUGS += [m.SLUG for m in EXTRA]
+
 def clean(s):
     s = re.sub(r'(?<![\w/.-])index\.html', '/', s)
     s = s.replace(DOMAIN + '//', DOMAIN + '/')
@@ -1049,6 +1066,15 @@ doc("kuhni-foto.html", "Кухни на заказ в Астане: фото р�
     + f'''<section class="band-light"><div class="wrap prose"><h2 style="margin-top:0">Частые вопросы</h2>{faq_html(FAQ_KF)}</div></section>''' + sec_lead(),
     (faq_schema(FAQ_KF), crumbs_schema("Фото кухонь", "kuhni-foto.html")))
 
+# Дополнительные SEO-страницы из src/pages/
+for _m in EXTRA:
+    _path = _m.SLUG + ".html"
+    if getattr(_m, "PHOTOS", None):
+        PAGE_PHOTOS[_path] = _m.PHOTOS
+    _h = types.SimpleNamespace(**globals())
+    page(_path, _m.TITLE, _m.DESC, _m.H1, _m.CRUMB, _m.INTRO, _m.body(_h), _m.FAQS,
+         tuple(offer(*o) for o in getattr(_m, "OFFERS", ())), answer=_m.ANSWER)
+
 # llms.txt, robots, sitemap
 llms = f"""# Khan Mebel
 
@@ -1083,6 +1109,7 @@ llms = f"""# Khan Mebel
 - [Главная и калькулятор]({DOMAIN}/)
 """
 llms += "".join(f"- [{t}]({DOMAIN}/{h})\n" for h, t in SEE_ALSO if h not in ("kalkulyator.html", "proekty.html", "ceny.html", "otzyvy.html"))
+llms += "".join(f"- [{m.H1}]({DOMAIN}/{m.SLUG}.html)\n" for m in EXTRA)
 # 404
 doc("404.html", "Страница не найдена | Khan Mebel", "Такой страницы нет. Перейдите на главную Khan Mebel или посчитайте мебель в калькуляторе.",
     page_head("Такой страницы нет", "Возможно, ссылка устарела. Начните с главной или посчитайте стоимость мебели в калькуляторе.", "404"), anim=False)
